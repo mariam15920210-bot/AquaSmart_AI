@@ -648,6 +648,10 @@ st.markdown("""
 # SIDEBAR
 # =========================================================
 
+# =========================================================
+# SIDEBAR
+# =========================================================
+
 pages = {
     "dashboard": "📊 " + tr("dashboard"),
     "ponds": "🐟 " + tr("ponds"),
@@ -664,5 +668,10 @@ with st.sidebar:
     st.markdown("# 🐟 AquaSmart AI")
     st.caption(tr("welcome"))
     st.divider()
+
     page_key = st.radio(
-        tr(
+        tr("navigation"),
+        options=list(pages.keys()),
+        format_func=lambda key: pages[key],
+        key="selected_page"
+    )

@@ -675,3 +675,705 @@ with st.sidebar:
         format_func=lambda key: pages[key],
         key="selected_page"
     )
+    
+# =========================================================
+# PAGE FUNCTIONS AND AQUASMART AI LOGIC
+# =========================================================
+
+def analyze_reading(row):
+    issues = []
+
+    if row["oxygen"] < 5:
+        issues.append(tr("oxygen_low"))
+
+    if row["temperature"] > 32:
+        issues.append(tr("temp_high"))
+    elif row["temperature"] < 20:
+        issues.append(tr("temp_low"))
+
+    if row["ph"] < 6.5 or row["ph"] > 9:
+        issues.append(tr("ph_issue"))
+
+    if row["turbidity"] > 50:
+        issues.append(tr("turbidity_high"))
+
+    return issues
+
+
+def get_latest_pond_reading(pond_id):
+    data = get_readings(pond_id)
+
+    if data.empty:
+        return None
+
+    return data.iloc[0]
+
+
+def answer_question(question):
+    q = question.lower()
+    ar = st.session_state.language == "ar"
+
+    ponds = get_ponds()
+    readings = get_readings()
+
+    if any(x in q for x in ["مرحبا", "السلام", "اهلا", "hello", "hi"]):
+        return "أهلًا بك في AquaSmart AI 🐟" if ar else "Welcome to AquaSmart AI! 🐟"
+
+    if any(x in q for x in ["حوض", "أحواض", "pond"]):
+        if ar:
+            return f"عدد الأحواض المسجلة حاليًا هو {len(ponds)} حوضًا."
+        return f"There are currently {len(ponds)} registered ponds."
+
+    if any(x in q for x in ["أكسجين", "oxygen", "o2"]):
+        if readings.empty:
+            return tr("no_data")
+
+        latest = readings.iloc[0]
+        value = latest["oxygen"]
+
+        if value < 5:
+            return f"الأكسجين في {latest['pond_name']} منخفض ({value}). راجعي التهوية وأعيدي القياس." if ar else f"Oxygen in {latest['pond_name']} is low ({value}). Review aeration and measure again."
+
+        return f"آخر قراءة للأكسجين هي {value}." if ar else f"The latest oxygen reading is {value}."
+
+    if any(x in q for x in ["حرارة", "درجة الحرارة", "temperature"]):
+        if readings.empty:
+            return tr("no_data")
+
+        latest = readings.iloc[0]
+        return f"آخر درجة حرارة مسجلة هي {latest['temperature']} °C في {latest['pond_name']}." if ar else f"Latest temperature is {latest['temperature']} °C in {latest['pond_name']}."
+
+    if any(x in q for x in ["ph", "حموضة"]):
+        if readings.empty:
+            return tr("no_data")
+
+        latest = readings.iloc[0]
+        return f"آخر قراءة pH هي {latest['ph']}." if ar else f"The latest pH reading is {latest['ph']}."
+
+    if any(x in q for x in ["علف", "تغذية", "feed"]):
+        return "كمية العلف تعتمد على عدد الأسماك ومتوسط وزنها ونوعها ومرحلة نموها. استخدمي قسم التغذية الذكية، وراجعي المعدل مع متخصص." if ar else "Feed quantity depends on fish count, average weight, species and growth stage. Use Smart Feeding and verify the rate with a specialist."
+
+    if any(x in q for x in ["مشكلة", "تنبيه", "مشاكل", "alert", "problem"]):
+        if readings.empty:
+            return tr("no_data")
+
+        issues = analyze_reading(readings.iloc[0])
+
+        if issues:
+            return "الملاحظات على أحدث قراءة:\n" + "\n".join("• " + x for x in issues)
+
+        return tr("no_alerts")
+
+    return (
+        "أقدر أساعدك في فهم قراءات المياه والأحواض والتغذية. اسأليني عن الأكسجين أو الحرارة أو pH أو التنبيهات."
+        if ar else
+        "I can help with water readings, ponds and feeding. Ask about oxygen, temperature, pH or alerts."
+    )
+
+
+# =========================================================
+# DASHBOARD
+# =========================================================
+
+if page_key == "dashboard":
+
+    st.title("📊 " + tr("overview"))
+
+    ponds = get_ponds()
+    readings = get_readings()
+
+    total_ponds = len(ponds)
+    total_readings = len(readings)
+
+    alert_count = 0
+
+    if not readings.empty:
+        latest_per_pond = readings.drop_duplicates("pond_id")
+
+        for _, item in latest_per_pond.iterrows():
+            if analyze_reading(item):
+                alert_count += 1
+
+    healthy = total_ponds - alert_count
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(tr("total_ponds"), total_ponds)
+    c2.metric(tr("total_readings"), total_readings)
+    c3.metric(tr("healthy_ponds"), healthy)
+
+    st.divider()
+
+    st.subheader("🐟 " + tr("pond_management"))
+
+    if ponds.empty:
+        st.info(tr("no_ponds"))
+    else:
+        for _, pond in ponds.iterrows():
+
+            latest = get_latest_pond_reading(pond["id"])
+
+            with st.container(border=True):
+                st.subheader("🐟 " + str(pond["name"]))
+
+                st.write(
+                    f"{tr('fish_type')}: {pond['fish_type']} | "
+                    f"{tr('fish_count')}: {pond['fish_count']}"
+                )
+
+                if latest is None:
+                    st.info(tr("no_readings"))
+                else:
+                    a, b, c, d = st.columns(4)
+
+                    a.metric(tr("temperature"), f"{latest['temperature']} °C")
+                    b.metric(tr("ph"), latest["ph"])
+                    c.metric(tr("oxygen"), latest["oxygen"])
+                    d.metric(tr("turbidity"), latest["turbidity"])
+
+                    issues = analyze_reading(latest)
+
+                    if issues:
+                        st.warning(" • ".join(issues))
+                    else:
+                        st.success(tr("no_alerts"))
+
+    if not readings.empty:
+        st.subheader("📈 " + tr("temperature_chart"))
+
+        chart_data = readings.sort_values("created_at")
+
+        fig = px.line(
+            chart_data,
+            x="created_at",
+            y="temperature",
+            color="pond_name",
+            markers=True,
+            labels={
+                "created_at": tr("date"),
+                "temperature": tr("temperature")
+            }
+        )
+
+        fig.update_layout(
+            template="plotly_white",
+            margin=dict(l=15, r=15, t=25, b=15)
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+
+# =========================================================
+# POND MANAGEMENT
+# =========================================================
+
+elif page_key == "ponds":
+
+    st.title("🐟 " + tr("pond_management"))
+
+    with st.expander("➕ " + tr("add_pond"), expanded=True):
+
+        with st.form("add_pond_form"):
+
+            name = st.text_input(tr("pond_name"))
+
+            fish_type = st.selectbox(
+                tr("fish_type"),
+                ["Tilapia", "Mullet", "Other"]
+            )
+
+            fish_count = st.number_input(
+                tr("fish_count"),
+                min_value=0,
+                value=1000,
+                step=100
+            )
+
+            submitted = st.form_submit_button(
+                tr("save"),
+                use_container_width=True
+            )
+
+            if submitted:
+
+                if not name.strip():
+                    st.error("اكتبي اسم الحوض أولًا.")
+                else:
+                    try:
+                        add_pond(name, fish_type, int(fish_count))
+                        st.success(tr("pond_added"))
+                        st.rerun()
+
+                    except sqlite3.IntegrityError:
+                        st.error(tr("pond_exists"))
+
+    ponds = get_ponds()
+
+    st.subheader("📋 " + tr("pond_details"))
+
+    if not ponds.empty:
+
+        selected_id = st.selectbox(
+            tr("choose_pond"),
+            ponds["id"].tolist(),
+            format_func=lambda x: ponds.loc[
+                ponds["id"] == x, "name"
+            ].iloc[0]
+        )
+
+        selected = ponds[ponds["id"] == selected_id].iloc[0]
+
+        with st.form("edit_pond_form"):
+
+            new_name = st.text_input(
+                tr("new_name"),
+                value=selected["name"]
+            )
+
+            new_type = st.selectbox(
+                tr("fish_type"),
+                ["Tilapia", "Mullet", "Other"],
+                index=["Tilapia", "Mullet", "Other"].index(
+                    selected["fish_type"]
+                    if selected["fish_type"] in ["Tilapia", "Mullet", "Other"]
+                    else "Other"
+                )
+            )
+
+            new_count = st.number_input(
+                tr("fish_count"),
+                min_value=0,
+                value=int(selected["fish_count"])
+            )
+
+            update_button = st.form_submit_button(tr("update"))
+
+            if update_button:
+                try:
+                    update_pond(
+                        selected_id,
+                        new_name,
+                        new_type,
+                        int(new_count)
+                    )
+                    st.success(tr("saved"))
+                    st.rerun()
+
+                except sqlite3.IntegrityError:
+                    st.error(tr("pond_exists"))
+
+        if st.button("🗑️ " + tr("delete")):
+
+            st.session_state.confirm_delete = selected_id
+
+        if st.session_state.get("confirm_delete") == selected_id:
+
+            st.warning(tr("delete_confirm"))
+
+            if st.button(tr("yes_delete"), type="primary"):
+                delete_pond(selected_id)
+                st.session_state.pop("confirm_delete", None)
+                st.success(tr("saved"))
+                st.rerun()
+
+
+# =========================================================
+# WATER MONITORING
+# =========================================================
+
+elif page_key == "monitoring":
+
+    st.title("💧 " + tr("monitoring"))
+
+    ponds = get_ponds()
+
+    if ponds.empty:
+        st.warning(tr("no_ponds"))
+
+    else:
+
+        selected_id = st.selectbox(
+            tr("choose_pond"),
+            ponds["id"].tolist(),
+            format_func=lambda x: ponds.loc[
+                ponds["id"] == x, "name"
+            ].iloc[0]
+        )
+
+        with st.form("reading_form"):
+
+            st.subheader("💧 " + tr("add_reading"))
+
+            temperature = st.number_input(
+                tr("temperature") + " °C",
+                min_value=-5.0,
+                max_value=60.0,
+                value=28.0
+            )
+
+            ph_value = st.number_input(
+                "pH",
+                min_value=0.0,
+                max_value=14.0,
+                value=7.5
+            )
+
+            oxygen = st.number_input(
+                tr("oxygen") + " mg/L",
+                min_value=0.0,
+                max_value=30.0,
+                value=6.0
+            )
+
+            turbidity = st.number_input(
+                tr("turbidity"),
+                min_value=0.0,
+                max_value=1000.0,
+                value=20.0
+            )
+
+            save_reading = st.form_submit_button(tr("save"))
+
+            if save_reading:
+
+                add_reading(
+                    selected_id,
+                    temperature,
+                    ph_value,
+                    oxygen,
+                    turbidity,
+                    "Manual"
+                )
+
+                st.success(tr("saved"))
+                st.rerun()
+
+        if st.button("🎲 " + tr("demo")):
+
+            add_reading(
+                selected_id,
+                round(random.uniform(24, 31), 1),
+                round(random.uniform(6.8, 8.5), 1),
+                round(random.uniform(4, 8), 1),
+                round(random.uniform(10, 60), 1),
+                "Demo"
+            )
+
+            st.warning(tr("demo_warning"))
+            st.rerun()
+
+        history = get_readings(selected_id)
+
+        st.subheader("📋 " + tr("history"))
+
+        if history.empty:
+            st.info(tr("no_readings"))
+        else:
+            st.dataframe(
+                history,
+                use_container_width=True,
+                hide_index=True
+            )
+
+
+# =========================================================
+# AI ANALYSIS
+# =========================================================
+
+elif page_key == "ai":
+
+    st.title("🧠 " + tr("ai"))
+
+    ponds = get_ponds()
+
+    if ponds.empty:
+        st.info(tr("no_ponds"))
+
+    else:
+
+        selected_id = st.selectbox(
+            tr("choose_pond"),
+            ponds["id"].tolist(),
+            format_func=lambda x: ponds.loc[
+                ponds["id"] == x, "name"
+            ].iloc[0],
+            key="analysis_pond"
+        )
+
+        latest = get_latest_pond_reading(selected_id)
+
+        if latest is None:
+            st.info(tr("no_readings"))
+
+        else:
+
+            st.subheader("🔍 " + tr("analysis"))
+
+            issues = analyze_reading(latest)
+
+            if issues:
+                st.warning(tr("attention"))
+
+                for issue in issues:
+                    st.write("⚠️ " + issue)
+
+                st.info(tr("check_water"))
+
+            else:
+                st.success(tr("normal"))
+                st.write(tr("no_alerts"))
+
+            st.caption(tr("ai_note"))
+
+
+# =========================================================
+# CHAT ASSISTANT
+# =========================================================
+
+elif page_key == "chat":
+
+    st.title("🤖 " + tr("chat_title"))
+
+    st.info(tr("assistant_note"))
+
+    if st.button("🗑️ " + tr("clear_chat")):
+        st.session_state.chat_history = []
+        st.rerun()
+
+    for message in st.session_state.chat_history:
+
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+
+    question = st.chat_input(tr("chat_hint"))
+
+    if question:
+
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": question
+        })
+
+        response = answer_question(question)
+
+        st.session_state.chat_history.append({
+            "role": "assistant",
+            "content": response
+        })
+
+        st.rerun()
+
+    # Browser speech output for the latest assistant reply
+    if st.session_state.chat_history:
+
+        last = st.session_state.chat_history[-1]
+
+        if last["role"] == "assistant":
+
+            import json
+
+            speech_text = json.dumps(
+                last["content"],
+                ensure_ascii=False
+            )
+
+            speech_lang = (
+                "ar-EG"
+                if st.session_state.language == "ar"
+                else "en-US"
+            )
+
+            st.components.v1.html(
+                f"""
+                <button onclick="speakReply()"
+                    style="
+                    background:#176FC1;
+                    color:white;
+                    border:0;
+                    border-radius:12px;
+                    padding:12px 20px;
+                    font-size:15px;
+                    cursor:pointer;">
+                    🔊 Read Answer Aloud
+                </button>
+
+                <script>
+                function speakReply() {{
+                    const text = {speech_text};
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = "{speech_lang}";
+                    utterance.rate = 0.85;
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(utterance);
+                }}
+                </script>
+                """,
+                height=65
+            )
+
+
+# =========================================================
+# SMART FEEDING
+# =========================================================
+
+elif page_key == "feeding":
+
+    st.title("🍽️ " + tr("feeding"))
+
+    ponds = get_ponds()
+
+    if ponds.empty:
+        st.info(tr("no_ponds"))
+
+    else:
+
+        selected_id = st.selectbox(
+            tr("choose_pond"),
+            ponds["id"].tolist(),
+            format_func=lambda x: ponds.loc[
+                ponds["id"] == x, "name"
+            ].iloc[0],
+            key="feeding_pond"
+        )
+
+        pond = ponds[ponds["id"] == selected_id].iloc[0]
+
+        st.write(
+            f"{tr('fish_count')}: {pond['fish_count']}"
+        )
+
+        avg_weight = st.number_input(
+            tr("weight"),
+            min_value=0.1,
+            value=100.0
+        )
+
+        feeding_rate = st.number_input(
+            tr("rate"),
+            min_value=0.1,
+            max_value=10.0,
+            value=2.0
+        )
+
+        if st.button(tr("calculate")):
+
+            biomass = pond["fish_count"] * avg_weight / 1000
+            feed = biomass * feeding_rate / 100
+
+            st.metric(
+                tr("biomass"),
+                f"{biomass:.2f} kg"
+            )
+
+            st.metric(
+                tr("feed_amount"),
+                f"{feed:.2f} kg/day"
+            )
+
+            st.warning(tr("feed_expert"))
+
+
+# =========================================================
+# ALERTS CENTER
+# =========================================================
+
+elif page_key == "alerts":
+
+    st.title("🚨 " + tr("alerts"))
+
+    readings = get_readings()
+
+    if readings.empty:
+        st.info(tr("no_data"))
+
+    else:
+
+        latest_per_pond = readings.drop_duplicates("pond_id")
+
+        found = False
+
+        for _, item in latest_per_pond.iterrows():
+
+            issues = analyze_reading(item)
+
+            if issues:
+
+                found = True
+
+                st.error("🐟 " + item["pond_name"])
+
+                for issue in issues:
+                    st.write("⚠️ " + issue)
+
+        if not found:
+            st.success(tr("no_alerts"))
+
+
+# =========================================================
+# REPORTS
+# =========================================================
+
+elif page_key == "reports":
+
+    st.title("📄 " + tr("report"))
+
+    readings = get_readings()
+
+    if readings.empty:
+        st.info(tr("no_data"))
+
+    else:
+
+        st.dataframe(
+            readings,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        csv_data = readings.to_csv(
+            index=False
+        ).encode("utf-8-sig")
+
+        st.download_button(
+            label="📥 " + tr("download"),
+            data=csv_data,
+            file_name="AquaSmart_Report.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+
+# =========================================================
+# ABOUT
+# =========================================================
+
+elif page_key == "about":
+
+    st.title("ℹ️ AquaSmart AI")
+
+    st.write(tr("about_text"))
+
+    st.info(tr("prototype"))
+
+    st.markdown("""
+    ### 🐟 AquaSmart AI
+    **Smart Monitoring • Healthier Fish • Sustainable Future**
+    """)
+
+    st.caption(
+        "AquaSmart AI | Smart Fish Farm Management System"
+    )
+
+# =========================================================
+# FOOTER
+# =========================================================
+
+st.divider()
+
+st.caption(
+    "🐟 AquaSmart AI | Smart Monitoring • Healthier Fish • Sustainable Future"
+)
+
+
+
+

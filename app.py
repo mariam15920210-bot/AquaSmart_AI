@@ -5,820 +5,664 @@ import pandas as pd
 import plotly.express as px
 import random
 from datetime import datetime
-# ==================================================
-# AQUASMART AI - SMART FISH FARM MANAGEMENT SYSTEM
-# ==================================================
+
+# =========================================================
+# AQUASMART AI
+# Smart Multi-Pond Fish Farm Management System
+# =========================================================
+
 st.set_page_config(
     page_title="AquaSmart AI",
     page_icon="🐟",
     layout="wide",
     initial_sidebar_state="expanded"
 )
-DB_NAME = "aquasmart.db"
-# -------------------- TRANSLATIONS --------------------
-T = {
-    "en": {
-        "dashboard": "Dashboard",
-        "monitoring": "Water Monitoring",
-        "ai": "AI Analysis",
-        "feeding": "Smart Feeding",
-        "alerts": "Alerts",
-        "reports": "Reports",
-        "about": "About Project",
-        "overview": "Farm Overview",
-        "temperature": "Temperature",
-        "ph": "pH Level",
-        "oxygen": "Dissolved Oxygen",
-        "turbidity": "Turbidity",
-        "pond": "Pond",
-        "select_pond": "Select Pond",
-        "latest": "Latest Readings",
-        "history": "Readings History",
-        "add_reading": "Add New Reading",
-        "new_demo": "Generate Demo Reading",
-        "saved": "Reading saved successfully!",
-        "demo_warning": "Demo readings are simulated, not real sensor measurements.",
-        "source": "Source",
-        "simulated": "Simulated",
-        "manual": "Manual",
-        "analysis": "Preliminary AI Analysis",
-        "no_alerts": "No unusual readings found.",
-        "attention": "Some readings need attention.",
-        "not_diagnosis": "Alerts are indicators for review, not a fish disease diagnosis.",
-        "fish_count": "Number of Fish",
-        "weight": "Average Fish Weight (grams)",
-        "rate": "Feeding Rate (%)",
-        "calculate": "Calculate Feed",
-        "biomass": "Estimated Biomass",
-        "feed": "Estimated Feed Amount",
-        "expert": "Choose the feeding rate with an aquaculture specialist.",
-        "download": "Download CSV Report",
-        "no_data": "No readings available.",
-        "status": "System Status",
-        "hardware": "Hardware Connection",
-        "not_connected": "Not connected",
-        "records": "Total Readings",
-        "advice": "Check readings regularly and consult a qualified aquaculture specialist.",
-        "add_manual": "Add Manual Reading",
-        "save": "Save Reading",
-        "date": "Date and Time",
-        "temperature_help": "Water temperature in Celsius",
-        "ph_help": "Water pH value",
-        "oxygen_help": "Dissolved oxygen in mg/L",
-        "turbidity_help": "Turbidity in NTU",
-        "welcome": "Smart Monitoring • Healthier Fish • Sustainable Future",
-        "language": "Language",
-        "light": "Light Mode",
-        "dark": "Dark Mode",
-        "page": "Choose Page",
-        "prototype": "Prototype Information",
-        "prototype_text": "The prototype is planned to use an ESP32 and a waterproof DS18B20 temperature sensor. Other sensors can be added later.",
-        "status_note": "This application is not connected to physical sensors yet.",
-        "temp_alert": "High temperature reading",
-        "ph_alert": "pH reading needs checking",
-        "oxygen_alert": "Low dissolved oxygen reading",
-        "turbidity_alert": "High turbidity reading",
-        "about_text": "AquaSmart AI is a smart fish farm management system. It aims to monitor water quality, detect unusual readings, and support better feeding decisions.",
-        "technologies": "Project Technologies",
-        "goals": "Sustainable Development Goals",
-        "refresh": "Refresh Data",
-        "pond_name": "Pond Name",
-        "no_history": "No history for this pond.",
-        "all_ponds": "All Ponds",
-        "clear_note": "The current analysis uses preliminary rules. A trained machine learning model can be added when enough real data is collected."
-    },
+
+DB_NAME = "aquasmart_new.db"
+
+# =========================================================
+# LANGUAGE
+# =========================================================
+
+if "language" not in st.session_state:
+    st.session_state.language = "ar"
+
+if "theme" not in st.session_state:
+    st.session_state.theme = "light"
+
+if "chat_history" not in st.session_state:
+    st.session_state.chat_history = []
+
+LANG = {
     "ar": {
         "dashboard": "لوحة التحكم",
+        "ponds": "إدارة الأحواض",
         "monitoring": "مراقبة المياه",
         "ai": "تحليل الذكاء الاصطناعي",
+        "chat": "مساعد AquaSmart AI",
         "feeding": "التغذية الذكية",
-        "alerts": "التنبيهات",
+        "alerts": "مركز التنبيهات",
         "reports": "التقارير",
         "about": "عن المشروع",
         "overview": "نظرة عامة على المزرعة",
+        "total_ponds": "عدد الأحواض",
+        "total_readings": "إجمالي القراءات",
+        "healthy_ponds": "أحواض دون تنبيهات حالية",
         "temperature": "درجة الحرارة",
         "ph": "درجة الحموضة",
         "oxygen": "الأكسجين الذائب",
         "turbidity": "عكارة المياه",
         "pond": "الحوض",
-        "select_pond": "اختاري الحوض",
+        "choose_pond": "اختاري الحوض",
+        "all_ponds": "كل الأحواض",
+        "add_pond": "إضافة حوض جديد",
+        "pond_name": "اسم الحوض",
+        "fish_type": "نوع الأسماك",
+        "fish_count": "عدد الأسماك",
+        "save": "حفظ",
+        "delete": "حذف الحوض",
+        "edit": "تعديل بيانات الحوض",
         "latest": "أحدث القراءات",
         "history": "سجل القراءات",
-        "add_reading": "إضافة قراءة جديدة",
-        "new_demo": "إنشاء قراءة تجريبية",
-        "saved": "تم حفظ القراءة بنجاح!",
-        "demo_warning": "القراءات التجريبية محاكاة وليست قياسات حقيقية من الحساسات.",
-        "source": "مصدر القراءة",
-        "simulated": "تجريبية",
-        "manual": "يدوية",
-        "analysis": "التحليل المبدئي الذكي",
-        "no_alerts": "لم يتم اكتشاف قراءات غير معتادة.",
-        "attention": "بعض القراءات تحتاج إلى مراجعة.",
-        "not_diagnosis": "التنبيهات مؤشرات للمراجعة وليست تشخيصًا لأمراض الأسماك.",
-        "fish_count": "عدد الأسماك",
-        "weight": "متوسط وزن السمكة (جرام)",
-        "rate": "نسبة التغذية (%)",
-        "calculate": "احسبي كمية العلف",
-        "biomass": "الكتلة الحيوية التقديرية",
-        "feed": "كمية العلف التقديرية",
-        "expert": "يجب تحديد نسبة التغذية بالتعاون مع متخصص في الاستزراع السمكي.",
-        "download": "تحميل تقرير CSV",
-        "no_data": "لا توجد قراءات متاحة.",
-        "status": "حالة النظام",
-        "hardware": "اتصال الأجهزة",
-        "not_connected": "غير متصل",
-        "records": "إجمالي القراءات",
-        "advice": "راجعي القراءات باستمرار واستشيري متخصصًا في الاستزراع السمكي.",
-        "add_manual": "إضافة قراءة يدوية",
-        "save": "حفظ القراءة",
+        "add_reading": "إضافة قراءة مياه",
+        "manual": "قراءة يدوية",
+        "demo": "إنشاء قراءة تجريبية",
+        "saved": "تم الحفظ بنجاح",
         "date": "التاريخ والوقت",
-        "temperature_help": "درجة حرارة المياه بالسيلسيوس",
-        "ph_help": "قيمة درجة الحموضة",
-        "oxygen_help": "الأكسجين الذائب بوحدة mg/L",
-        "turbidity_help": "العكارة بوحدة NTU",
+        "source": "المصدر",
+        "analysis": "نتيجة التحليل",
+        "no_alerts": "لا توجد تنبيهات في القراءة الحالية",
+        "attention": "توجد قراءات تحتاج إلى مراجعة",
+        "chat_title": "اسألي مساعد AquaSmart AI",
+        "chat_hint": "اكتبي سؤالك عن الأحواض أو المياه أو التغذية...",
+        "send": "إرسال",
+        "clear_chat": "مسح المحادثة",
+        "feeding": "التغذية الذكية",
+        "weight": "متوسط وزن السمكة بالجرام",
+        "rate": "نسبة التغذية %",
+        "calculate": "احسبي كمية العلف",
+        "biomass": "الكتلة الحيوية",
+        "feed_amount": "كمية العلف التقديرية",
+        "download": "تحميل التقرير CSV",
+        "no_data": "لا توجد بيانات حتى الآن",
+        "system": "حالة النظام",
+        "not_connected": "الأجهزة غير متصلة",
+        "demo_warning": "القراءات التجريبية ليست قياسات حقيقية.",
+        "refresh": "تحديث البيانات",
         "welcome": "مراقبة ذكية • أسماك أكثر صحة • مستقبل مستدام",
-        "language": "اللغة",
         "light": "الوضع النهاري",
         "dark": "الوضع الليلي",
-        "page": "اختاري الصفحة",
-        "prototype": "معلومات النموذج الأولي",
-        "prototype_text": "من المخطط أن يستخدم النموذج الأولي لوحة ESP32 وحساس حرارة مقاومًا للماء DS18B20، ويمكن إضافة حساسات أخرى لاحقًا.",
-        "status_note": "التطبيق الحالي غير متصل بالحساسات الفعلية حتى الآن.",
-        "temp_alert": "قراءة درجة الحرارة مرتفعة",
-        "ph_alert": "قراءة درجة الحموضة تحتاج إلى مراجعة",
-        "oxygen_alert": "قراءة الأكسجين الذائب منخفضة",
-        "turbidity_alert": "قراءة عكارة المياه مرتفعة",
-        "about_text": "AquaSmart AI هو نظام ذكي لإدارة المزارع السمكية. يهدف إلى مراقبة جودة المياه واكتشاف القراءات غير المعتادة والمساعدة في اتخاذ قرارات أفضل بشأن التغذية.",
-        "technologies": "تقنيات المشروع",
-        "goals": "أهداف التنمية المستدامة",
-        "refresh": "تحديث البيانات",
-        "pond_name": "اسم الحوض",
-        "no_history": "لا يوجد سجل لهذا الحوض.",
-        "all_ponds": "كل الأحواض",
-        "clear_note": "يعتمد التحليل الحالي على قواعد مبدئية. يمكن إضافة نموذج تعلم آلي مدرّب بعد جمع بيانات حقيقية كافية."
+        "assistant_note": "المساعد يقدم تحليلًا أوليًا ولا يستبدل خبير الاستزراع السمكي.",
+        "about_text": "AquaSmart AI نظام ذكي لمساعدة مديري المزارع السمكية على متابعة جودة المياه وتحليل القراءات وإدارة الأحواض والتغذية.",
+        "prototype": "النموذج الحالي تجريبي. يمكن ربطه مستقبلًا بحساسات ESP32 بعد تجهيز الاتصال الفعلي.",
+        "status": "الحالة",
+        "normal": "طبيعي مبدئيًا",
+        "warning": "يحتاج إلى مراجعة",
+        "pond_added": "تمت إضافة الحوض",
+        "pond_exists": "اسم الحوض موجود بالفعل",
+        "select_metric": "اختاري المؤشر",
+        "temperature_chart": "تغير درجة الحرارة",
+        "compare": "مقارنة الأحواض",
+        "no_ponds": "أضيفي حوضًا أولًا للبدء",
+        "question": "اكتبي سؤالك",
+        "pond_health": "حالة الحوض",
+        "recommendation": "التوصية",
+        "water": "المياه",
+        "ai_note": "التحليل الحالي يعتمد على قواعد أولية وليس نموذج تعلم آلي مدربًا.",
+        "pond_details": "بيانات الحوض",
+        "new_name": "الاسم الجديد",
+        "update": "تحديث",
+        "delete_confirm": "هل أنت متأكدة من حذف الحوض وكل قراءاته؟",
+        "yes_delete": "تأكيد الحذف",
+        "cancel": "إلغاء",
+        "select": "اختيار",
+        "report": "تقرير المزرعة",
+        "no_readings": "لا توجد قراءات لهذا الحوض",
+        "oxygen_low": "الأكسجين منخفض ويحتاج إلى مراجعة سريعة.",
+        "temp_high": "درجة الحرارة مرتفعة عن الحد المبدئي.",
+        "temp_low": "درجة الحرارة منخفضة عن الحد المبدئي.",
+        "ph_issue": "قيمة pH خارج النطاق المبدئي.",
+        "turbidity_high": "عكارة المياه مرتفعة.",
+        "check_water": "راجعي جودة المياه وكرري القياس.",
+        "feed_expert": "حددي معدل التغذية بالتعاون مع متخصص.",
+        "pond_management": "إدارة الأحواض",
+        "fish": "نوع السمك",
+        "tilapia": "بلطي",
+        "mullet": "بوري",
+        "other": "أخرى",
+        "ask_about": "اسألي عن حالة المزرعة أو حوض معين."
+    },
+    "en": {
+        "dashboard": "Dashboard",
+        "ponds": "Pond Management",
+        "monitoring": "Water Monitoring",
+        "ai": "AI Analysis",
+        "chat": "AI Assistant",
+        "feeding": "Smart Feeding",
+        "alerts": "Alerts Center",
+        "reports": "Reports",
+        "about": "About",
+        "overview": "Farm Overview",
+        "total_ponds": "Total Ponds",
+        "total_readings": "Total Readings",
+        "healthy_ponds": "Ponds without current alerts",
+        "temperature": "Temperature",
+        "ph": "pH Level",
+        "oxygen": "Dissolved Oxygen",
+        "turbidity": "Turbidity",
+        "pond": "Pond",
+        "choose_pond": "Choose Pond",
+        "all_ponds": "All Ponds",
+        "add_pond": "Add New Pond",
+        "pond_name": "Pond Name",
+        "fish_type": "Fish Type",
+        "fish_count": "Number of Fish",
+        "save": "Save",
+        "delete": "Delete Pond",
+        "edit": "Edit Pond",
+        "latest": "Latest Readings",
+        "history": "Reading History",
+        "add_reading": "Add Water Reading",
+        "manual": "Manual Reading",
+        "demo": "Generate Demo Reading",
+        "saved": "Saved successfully",
+        "date": "Date and Time",
+        "source": "Source",
+        "analysis": "Analysis Result",
+        "no_alerts": "No current alerts",
+        "attention": "Some readings need attention",
+        "chat_title": "Ask AquaSmart AI",
+        "chat_hint": "Ask about ponds, water quality or feeding...",
+        "send": "Send",
+        "clear_chat": "Clear Chat",
+        "weight": "Average Fish Weight (g)",
+        "rate": "Feeding Rate %",
+        "calculate": "Calculate Feed",
+        "biomass": "Estimated Biomass",
+        "feed_amount": "Estimated Feed Amount",
+        "download": "Download CSV Report",
+        "no_data": "No data available",
+        "system": "System Status",
+        "not_connected": "Hardware not connected",
+        "demo_warning": "Demo readings are not real measurements.",
+        "refresh": "Refresh Data",
+        "welcome": "Smart Monitoring • Healthier Fish • Sustainable Future",
+        "light": "Light Mode",
+        "dark": "Dark Mode",
+        "assistant_note": "The assistant provides preliminary analysis, not expert diagnosis.",
+        "about_text": "AquaSmart AI helps fish farm managers monitor water quality, analyze readings and manage ponds and feeding.",
+        "prototype": "This is a demo prototype. ESP32 sensors can be connected in a future version.",
+        "status": "Status",
+        "normal": "Preliminarily normal",
+        "warning": "Needs review",
+        "pond_added": "Pond added",
+        "pond_exists": "Pond name already exists",
+        "select_metric": "Select metric",
+        "temperature_chart": "Temperature Trend",
+        "compare": "Pond Comparison",
+        "no_ponds": "Add a pond to get started",
+        "question": "Ask a question",
+        "pond_health": "Pond Health",
+        "recommendation": "Recommendation",
+        "water": "Water",
+        "ai_note": "Current analysis uses preliminary rules, not a trained ML model.",
+        "pond_details": "Pond Details",
+        "new_name": "New Name",
+        "update": "Update",
+        "delete_confirm": "Are you sure you want to delete this pond and its readings?",
+        "yes_delete": "Confirm Delete",
+        "cancel": "Cancel",
+        "select": "Select",
+        "report": "Farm Report",
+        "no_readings": "No readings for this pond",
+        "oxygen_low": "Dissolved oxygen is low and needs prompt review.",
+        "temp_high": "Temperature is above the preliminary range.",
+        "temp_low": "Temperature is below the preliminary range.",
+        "ph_issue": "pH is outside the preliminary range.",
+        "turbidity_high": "Water turbidity is high.",
+        "check_water": "Review water quality and repeat the measurement.",
+        "feed_expert": "Choose the feeding rate with a specialist.",
+        "pond_management": "Pond Management",
+        "fish": "Fish Type",
+        "tilapia": "Tilapia",
+        "mullet": "Mullet",
+        "other": "Other",
+        "ask_about": "Ask about farm or a specific pond."
     }
 }
-if "language" not in st.session_state:
-    st.session_state.language = "en"
-if "theme" not in st.session_state:
-    st.session_state.theme = "light"
+
 def tr(key):
-    return T[st.session_state.language][key]
-# -------------------- DATABASE --------------------
-def get_connection():
+    return LANG[st.session_state.language].get(key, key)
+
+# =========================================================
+# DATABASE
+# =========================================================
+
+def db():
     return sqlite3.connect(DB_NAME, check_same_thread=False)
-def initialize_database():
-    with get_connection() as conn:
+
+def init_db():
+    with db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS ponds (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                fish_type TEXT,
+                fish_count INTEGER DEFAULT 0,
+                created_at TEXT
+            )
+        """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS readings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pond TEXT NOT NULL,
-                temperature REAL NOT NULL,
-                ph REAL NOT NULL,
-                oxygen REAL NOT NULL,
-                turbidity REAL NOT NULL,
-                source TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                pond_id INTEGER NOT NULL,
+                temperature REAL,
+                ph REAL,
+                oxygen REAL,
+                turbidity REAL,
+                source TEXT,
+                created_at TEXT,
+                FOREIGN KEY (pond_id) REFERENCES ponds(id)
             )
         """)
         conn.commit()
-def save_reading(pond, temperature, ph, oxygen, turbidity, source):
-    with get_connection() as conn:
+
+def get_ponds():
+    with db() as conn:
+        return pd.read_sql_query(
+            "SELECT * FROM ponds ORDER BY id",
+            conn
+        )
+
+def add_pond(name, fish_type, fish_count):
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO ponds (name, fish_type, fish_count, created_at) VALUES (?, ?, ?, ?)",
+            (name.strip(), fish_type, fish_count, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        )
+        conn.commit()
+
+def update_pond(pond_id, name, fish_type, fish_count):
+    with db() as conn:
+        conn.execute(
+            "UPDATE ponds SET name=?, fish_type=?, fish_count=? WHERE id=?",
+            (name.strip(), fish_type, fish_count, pond_id)
+        )
+        conn.commit()
+
+def delete_pond(pond_id):
+    with db() as conn:
+        conn.execute("DELETE FROM readings WHERE pond_id=?", (pond_id,))
+        conn.execute("DELETE FROM ponds WHERE id=?", (pond_id,))
+        conn.commit()
+
+def add_reading(pond_id, temperature, ph, oxygen, turbidity, source="Manual"):
+    with db() as conn:
         conn.execute("""
             INSERT INTO readings
-            (pond, temperature, ph, oxygen, turbidity, source, created_at)
+            (pond_id, temperature, ph, oxygen, turbidity, source, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (
-            pond, temperature, ph, oxygen, turbidity,
+            pond_id, temperature, ph, oxygen, turbidity,
             source, datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         ))
         conn.commit()
-def get_readings(pond=None):
-    with get_connection() as conn:
-        if pond and pond != "All":
-            df = pd.read_sql_query(
-                "SELECT * FROM readings WHERE pond = ? ORDER BY id DESC",
-                conn, params=(pond,)
+
+def get_readings(pond_id=None):
+    query = """
+        SELECT r.*, p.name AS pond_name
+        FROM readings r
+        JOIN ponds p ON p.id = r.pond_id
+    """
+    with db() as conn:
+        if pond_id is not None:
+            return pd.read_sql_query(
+                query + " WHERE r.pond_id=? ORDER BY r.id DESC",
+                conn, params=(int(pond_id),)
             )
-        else:
-            df = pd.read_sql_query(
-                "SELECT * FROM readings ORDER BY id DESC", conn
-            )
-    return df
-initialize_database()
-# Add sample readings only if the database is empty.
-if get_readings().empty:
-    for i in range(8):
-        save_reading(
-            "Pond 1",
-            round(random.uniform(25, 29), 1),
-            round(random.uniform(7.0, 8.2), 2),
-            round(random.uniform(5.5, 8.0), 2),
-            round(random.uniform(5, 25), 1),
-            "Simulated"
+        return pd.read_sql_query(
+            query + " ORDER BY r.id DESC", conn
         )
-# -------------------- THEME --------------------
+
+init_db()
+
+# Create one starter pond only on first launch.
+if get_ponds().empty:
+    add_pond("Pond 1", "Tilapia", 1000)
+
+# =========================================================
+# COLORS AND THEME
+# =========================================================
+
 if st.session_state.theme == "light":
     C = {
         "bg": "#EAF5FF",
-        "sidebar": "#DCEEFF",
-        "card": "#FFFFFF",
-        "text": "#18324F",
-        "muted": "#5C7188",
-        "primary": "#1976D2",
-        "secondary": "#35B8D5",
-        "border": "#D4E6F6",
-        "chart": "#FFFFFF"
+        "surface": "#FFFFFF",
+        "surface2": "#F4FAFF",
+        "text": "#173653",
+        "muted": "#526F89",
+        "primary": "#176FC1",
+        "secondary": "#28B9D5",
+        "border": "#C9E2F4",
+        "sidebar": "#DCEEFF"
     }
 else:
+    # Light cards and dark readable text intentionally remain.
     C = {
-        "bg": "#101E32",
-        "sidebar": "#172B43",
-        "card": "#1D3049",
-        "text": "#F0F6FC",
-        "muted": "#B7CBE0",
-        "primary": "#75B9FF",
-        "secondary": "#48C7DE",
-        "border": "#38516D",
-        "chart": "#1D3049"
+        "bg": "#102C46",
+        "surface": "#F4FAFF",
+        "surface2": "#E7F4FC",
+        "text": "#173653",
+        "muted": "#526F89",
+        "primary": "#176FC1",
+        "secondary": "#28B9D5",
+        "border": "#A9D6ED",
+        "sidebar": "#173B59"
     }
-# -------------------- CUSTOM CSS --------------------
 
-# -------------------- RESPONSIVE CUSTOM CSS --------------------
+# =========================================================
+# ANIMATED AQUATIC DESIGN
+# =========================================================
 
 st.markdown(f"""
 <style>
-
-/* Main application */
 .stApp {{
-    background-color: {C["bg"]};
+    background:
+      radial-gradient(ellipse at 10% 15%, rgba(40,185,213,.12), transparent 35%),
+      radial-gradient(ellipse at 90% 80%, rgba(23,111,193,.10), transparent 35%),
+      {C["bg"]};
     color: {C["text"]};
 }}
 
+.block-container {{
+    max-width: 1500px;
+    padding-top: 1.2rem;
+    padding-bottom: 3rem;
+}}
+
 [data-testid="stSidebar"] {{
-    background-color: {C["sidebar"]};
+    background: {C["sidebar"]};
+    border-right: 1px solid {C["border"]};
 }}
 
-[data-testid="stHeader"] {{
-    background-color: transparent;
+[data-testid="stSidebar"] * {{
+    color: {"#FFFFFF" if st.session_state.theme == "dark" else C["text"]};
 }}
 
-/* Main title */
-.main-title {{
-    background: linear-gradient(115deg, #15365B, #1976D2, #35B8D5);
-    border-radius: 20px;
-    padding: 25px;
+h1, h2, h3, h4 {{
+    color: {C["text"]} !important;
+    font-weight: 800 !important;
+}}
+
+p, label, li {{
+    color: {C["text"]};
+}}
+
+[data-testid="stCaptionContainer"] {{
+    color: {C["muted"]} !important;
+}}
+
+.aqua-header {{
+    position: relative;
+    overflow: hidden;
+    min-height: 190px;
+    padding: 30px 22px 52px;
+    margin-bottom: 22px;
     text-align: center;
-    margin-bottom: 20px;
-    width: 100%;
-    box-sizing: border-box;
+    border-radius: 25px;
+    color: white;
+    background: linear-gradient(120deg, #07345B, #0879BD, #24B9D4);
+    box-shadow: 0 12px 30px rgba(0,75,130,.20);
 }}
 
-.main-title h1 {{
+.aqua-header h1 {{
     color: white !important;
-    font-size: clamp(24px, 4vw, 38px);
-    font-weight: 800;
+    font-size: clamp(28px, 4vw, 44px);
+    font-weight: 900;
     margin: 0;
 }}
 
-.main-title p {{
-    color: #E4F7FF !important;
-    font-size: clamp(12px, 2vw, 15px);
+.aqua-header p {{
+    color: #E7FAFF !important;
+    font-size: 15px;
     margin-top: 8px;
 }}
 
-/* Metric cards */
+.fish {{
+    position: absolute;
+    font-size: 30px;
+    animation: swim 13s linear infinite;
+    opacity: .85;
+    pointer-events: none;
+}}
+
+.fish.one {{
+    top: 24px;
+    left: -60px;
+}}
+
+.fish.two {{
+    top: 95px;
+    right: -60px;
+    animation: swimback 17s linear infinite;
+    font-size: 24px;
+}}
+
+.fish.three {{
+    top: 130px;
+    left: -60px;
+    animation-duration: 21s;
+    font-size: 20px;
+}}
+
+@keyframes swim {{
+    from {{ transform: translateX(0); }}
+    to {{ transform: translateX(115vw); }}
+}}
+
+@keyframes swimback {{
+    from {{ transform: translateX(0) scaleX(-1); }}
+    to {{ transform: translateX(-115vw) scaleX(-1); }}
+}}
+
+.wave {{
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    height: 35px;
+    opacity: .55;
+    background:
+      radial-gradient(ellipse at 50% 100%, #A8F2FF 0 42%, transparent 44%);
+    background-size: 100px 45px;
+    animation: waveMove 7s linear infinite;
+}}
+
+.wave.second {{
+    bottom: 7px;
+    opacity: .25;
+    animation-duration: 11s;
+}}
+
+@keyframes waveMove {{
+    from {{ transform: translateX(0); }}
+    to {{ transform: translateX(-50%); }}
+}}
+
 div[data-testid="stMetric"] {{
-    background: {C["card"]};
+    background: {C["surface"]};
     border: 1px solid {C["border"]};
-    padding: 16px;
-    border-radius: 16px;
-    min-width: 0;
-    box-sizing: border-box;
+    border-radius: 18px;
+    padding: 17px;
+    box-shadow: 0 5px 18px rgba(15,75,115,.07);
 }}
 
 div[data-testid="stMetric"] label,
 div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
     color: {C["text"]} !important;
-    overflow-wrap: anywhere;
 }}
 
-/* Buttons */
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
+    font-weight: 850;
+}}
+
 .stButton > button,
 .stDownloadButton > button,
 .stFormSubmitButton > button {{
+    background: linear-gradient(110deg, #176FC1, #28B9D5);
+    color: white !important;
+    border: none;
     border-radius: 12px;
     min-height: 44px;
-    font-weight: 600;
-    border: 1px solid {C["border"]};
-    width: 100%;
-    white-space: normal;
+    font-weight: 700;
+    transition: .2s ease;
 }}
 
-/* Inputs */
+.stButton > button:hover,
+.stDownloadButton > button:hover,
+.stFormSubmitButton > button:hover {{
+    background: linear-gradient(110deg, #10599D, #159DBB);
+    transform: translateY(-2px);
+}}
+
 .stTextInput input,
 .stNumberInput input,
-.stSelectbox div[data-baseweb="select"] {{
-    border-radius: 10px;
+.stTextArea textarea {{
+    background: white !important;
+    color: #173653 !important;
+    border: 1px solid #B8D7EA !important;
+    border-radius: 10px !important;
 }}
 
-/* Cards */
-.info-box {{
-    background: {C["card"]};
+[data-baseweb="select"] > div {{
+    background: white !important;
+    color: #173653 !important;
+    border-radius: 10px !important;
+}}
+
+[data-testid="stForm"] {{
+    background: {C["surface"]};
     border: 1px solid {C["border"]};
-    border-radius: 16px;
+    border-radius: 17px;
     padding: 18px;
-    margin-bottom: 12px;
-    box-sizing: border-box;
 }}
 
-/* Tables */
 [data-testid="stDataFrame"] {{
-    width: 100%;
-    overflow-x: auto;
-}}
-
-/* Charts */
-[data-testid="stPlotlyChart"] {{
-    width: 100%;
-    max-width: 100%;
+    border-radius: 14px;
     overflow: hidden;
 }}
 
-/* General layout */
-.block-container {{
-    width: 100%;
-    max-width: 1500px;
-    padding-top: 1.5rem;
-    padding-bottom: 2rem;
+[data-testid="stPlotlyChart"] {{
+    background: {C["surface"]};
+    border: 1px solid {C["border"]};
+    border-radius: 16px;
+    padding: 8px;
+}}
+
+[data-testid="stAlert"] {{
+    border-radius: 13px;
+}}
+
+.aqua-card {{
+    background: {C["surface"]};
+    border: 1px solid {C["border"]};
+    border-radius: 17px;
+    padding: 17px;
+    margin-bottom: 12px;
+    color: #173653;
+}}
+
+.aqua-card h3 {{
+    color: #176FC1 !important;
+}}
+
+div[data-testid="stChatMessage"] {{
+    background: {C["surface"]};
+    border: 1px solid {C["border"]};
+    border-radius: 15px;
 }}
 
 hr {{
-    border-color: {C["border"]};
+    border-color: {C["border"]} !important;
 }}
 
-/* Tablet screens */
-@media screen and (max-width: 900px) {{
+@media(max-width: 700px) {{
     .block-container {{
-        padding-left: 1.2rem;
-        padding-right: 1.2rem;
+        padding-left: .7rem;
+        padding-right: .7rem;
     }}
-
-    [data-testid="stHorizontalBlock"] {{
-        flex-wrap: wrap;
-        gap: 12px;
+    .aqua-header {{
+        min-height: 165px;
+        padding: 25px 10px 45px;
+        border-radius: 17px;
     }}
-
-    [data-testid="stHorizontalBlock"] > [data-testid="column"] {{
-        min-width: 45% !important;
+    .fish {{
+        font-size: 21px;
     }}
-}}
-
-/* Mobile screens */
-@media screen and (max-width: 600px) {{
-    .block-container {{
-        padding-left: 0.7rem;
-        padding-right: 0.7rem;
-        padding-top: 0.8rem;
-    }}
-
-    .main-title {{
-        padding: 18px 10px;
-        border-radius: 14px;
-    }}
-
-    [data-testid="stHorizontalBlock"] {{
-        flex-direction: column;
-        gap: 10px;
-    }}
-
-    [data-testid="stHorizontalBlock"] > [data-testid="column"] {{
-        width: 100% !important;
-        min-width: 100% !important;
-        flex: 1 1 100% !important;
-    }}
-
     div[data-testid="stMetric"] {{
-        padding: 12px;
-    }}
-
-    .stButton > button,
-    .stDownloadButton > button {{
-        min-height: 46px;
-        font-size: 14px;
-    }}
-
-    h1 {{
-        font-size: 25px !important;
-    }}
-
-    h2 {{
-        font-size: 21px !important;
-    }}
-
-    h3 {{
-        font-size: 18px !important;
+        padding: 11px;
     }}
 }}
-
 </style>
 """, unsafe_allow_html=True)
 
-# -------------------- TOP BAR --------------------
+# =========================================================
+# HEADER AND TOP CONTROLS
+# =========================================================
+
 top1, top2, top3 = st.columns([5, 2, 2])
+
 with top2:
-    language_choice = st.selectbox(
-        "🌐 Language / اللغة",
-        ["English", "العربية"],
-        index=0 if st.session_state.language == "en" else 1,
-        key="language_select"
+    language = st.selectbox(
+        "🌐 Language",
+        ["العربية", "English"],
+        index=0 if st.session_state.language == "ar" else 1,
+        key="language_control"
     )
-    new_language = "en" if language_choice == "English" else "ar"
-    if new_language != st.session_state.language:
-        st.session_state.language = new_language
+    selected_language = "ar" if language == "العربية" else "en"
+    if selected_language != st.session_state.language:
+        st.session_state.language = selected_language
         st.rerun()
+
 with top3:
-    theme_label = (
-        "🌙 " + tr("dark")
-        if st.session_state.theme == "light"
-        else "☀️ " + tr("light")
-    )
-    if st.button(theme_label, use_container_width=True):
+    theme_text = "🌙" if st.session_state.theme == "light" else "☀️"
+    if st.button(theme_text + " " + tr("dark" if st.session_state.theme == "light" else "light"), use_container_width=True):
         st.session_state.theme = (
             "dark" if st.session_state.theme == "light" else "light"
         )
         st.rerun()
-# -------------------- HEADER --------------------
+
 st.markdown("""
-<div class="main-title">
+<div class="aqua-header">
+    <div class="fish one">🐠</div>
+    <div class="fish two">🐟</div>
+    <div class="fish three">🐡</div>
     <h1>🐟 AquaSmart AI</h1>
     <p>Smart Monitoring • Healthier Fish • Sustainable Future</p>
+    <div class="wave"></div>
+    <div class="wave second"></div>
 </div>
 """, unsafe_allow_html=True)
-# -------------------- SIDEBAR --------------------
-PAGES = {
-    "dashboard": tr("dashboard"),
-    "monitoring": tr("monitoring"),
-    "ai": tr("ai"),
-    "feeding": tr("feeding"),
-    "alerts": tr("alerts"),
-    "reports": tr("reports"),
-    "about": tr("about")
+
+# =========================================================
+# SIDEBAR
+# =========================================================
+
+pages = {
+    "dashboard": "📊 " + tr("dashboard"),
+    "ponds": "🐟 " + tr("ponds"),
+    "monitoring": "💧 " + tr("monitoring"),
+    "ai": "🧠 " + tr("ai"),
+    "chat": "🤖 " + tr("chat"),
+    "feeding": "🍽️ " + tr("feeding"),
+    "alerts": "🚨 " + tr("alerts"),
+    "reports": "📄 " + tr("reports"),
+    "about": "ℹ️ " + tr("about")
 }
+
 with st.sidebar:
     st.markdown("# 🐟 AquaSmart AI")
     st.caption(tr("welcome"))
     st.divider()
-    page = st.radio(
-        tr("page"),
-        list(PAGES.keys()),
-        format_func=lambda x: PAGES[x],
-        label_visibility="collapsed"
-    )
-    st.divider()
-    st.info(tr("demo_warning"))
-# -------------------- ANALYSIS --------------------
-def analyze_reading(row):
-    messages = []
-    if row["temperature"] > 30:
-        messages.append(tr("temp_alert"))
-    if row["ph"] < 6.5 or row["ph"] > 8.5:
-        messages.append(tr("ph_alert"))
-    if row["oxygen"] < 5:
-        messages.append(tr("oxygen_alert"))
-    if row["turbidity"] > 30:
-        messages.append(tr("turbidity_alert"))
-    return messages
-df_all = get_readings()
-pond_names = (
-    sorted(df_all["pond"].dropna().unique().tolist())
-    if not df_all.empty else ["Pond 1"]
-)
-# ==================================================
-# DASHBOARD
-# ==================================================
-if page == "dashboard":
-    st.subheader("📊 " + tr("overview"))
-    chosen_pond = st.selectbox(
-        tr("select_pond"),
-        pond_names,
-        key="dashboard_pond"
-    )
-    df = get_readings(chosen_pond)
-    if not df.empty:
-        latest = df.iloc[0]
-        st.caption(tr("latest"))
-        a, b, c, d = st.columns(4)
-        a.metric(
-            "🌡️ " + tr("temperature"),
-            f'{latest["temperature"]:.1f} °C'
-        )
-        b.metric(
-            "🧪 " + tr("ph"),
-            f'{latest["ph"]:.2f}'
-        )
-        c.metric(
-            "💧 " + tr("oxygen"),
-            f'{latest["oxygen"]:.2f} mg/L'
-        )
-        d.metric(
-            "🌊 " + tr("turbidity"),
-            f'{latest["turbidity"]:.1f} NTU'
-        )
-        st.divider()
-        left, right = st.columns(2)
-        with left:
-            st.subheader("📈 " + tr("history"))
-            chart_df = df.head(20).iloc[::-1]
-            fig = px.line(
-                chart_df,
-                x="created_at",
-                y="temperature",
-                markers=True,
-                title=tr("temperature")
-            )
-            fig.update_layout(
-                plot_bgcolor=C["chart"],
-                paper_bgcolor=C["chart"],
-                font_color=C["text"]
-            )
-            st.plotly_chart(fig, use_container_width=True)
-        with right:
-            st.subheader("🚨 " + tr("alerts"))
-            current_alerts = analyze_reading(latest)
-            if current_alerts:
-                for message in current_alerts:
-                    st.warning("⚠️ " + message)
-                st.caption(tr("not_diagnosis"))
-            else:
-                st.success(tr("no_alerts"))
-        st.subheader("📋 " + tr("status"))
-        s1, s2, s3 = st.columns(3)
-        s1.metric(tr("records"), len(df))
-        s2.metric(tr("source"), tr("simulated"))
-        s3.metric(tr("hardware"), tr("not_connected"))
-        st.info(tr("advice"))
-    else:
-        st.info(tr("no_data"))
-    st.divider()
-    st.subheader("➕ " + tr("add_reading"))
-    if st.button("🎲 " + tr("new_demo")):
-        save_reading(
-            chosen_pond,
-            round(random.uniform(24, 32), 1),
-            round(random.uniform(6.0, 9.0), 2),
-            round(random.uniform(3.5, 8.5), 2),
-            round(random.uniform(5, 40), 1),
-            "Simulated"
-        )
-        st.success(tr("saved"))
-        st.rerun()
-# ==================================================
-# WATER MONITORING
-# ==================================================
-elif page == "monitoring":
-    st.subheader("💧 " + tr("monitoring"))
-    chosen_pond = st.selectbox(
-        tr("select_pond"),
-        pond_names,
-        key="monitoring_pond"
-    )
-    df = get_readings(chosen_pond)
-    if not df.empty:
-        measurements = {
-            "Temperature": ("temperature", tr("temperature"), "°C"),
-            "pH": ("ph", tr("ph"), ""),
-            "Oxygen": ("oxygen", tr("oxygen"), "mg/L"),
-            "Turbidity": ("turbidity", tr("turbidity"), "NTU")
-        }
-        selected = st.selectbox(
-            tr("monitoring"),
-            list(measurements.keys()),
-            format_func=lambda x: measurements[x][1]
-        )
-        column, label, unit = measurements[selected]
-        chart_df = df.sort_values("id")
-        fig = px.line(
-            chart_df,
-            x="created_at",
-            y=column,
-            markers=True,
-            title=label
-        )
-        fig.update_layout(
-            plot_bgcolor=C["chart"],
-            paper_bgcolor=C["chart"],
-            font_color=C["text"],
-            yaxis_title=f"{label} {unit}"
-        )
-        st.plotly_chart(fig, use_container_width=True)
-        st.subheader("📋 " + tr("history"))
-        st.dataframe(df, use_container_width=True, hide_index=True)
-    else:
-        st.info(tr("no_history"))
-    st.divider()
-    st.subheader("✍️ " + tr("add_manual"))
-    with st.form("manual_reading_form"):
-        pond = st.text_input(tr("pond_name"), value="Pond 1")
-        x1, x2 = st.columns(2)
-        with x1:
-            temperature = st.number_input(
-                tr("temperature"), min_value=-5.0,
-                max_value=60.0, value=27.0, step=0.1
-            )
-            ph = st.number_input(
-                tr("ph"), min_value=0.0,
-                max_value=14.0, value=7.5, step=0.1
-            )
-        with x2:
-            oxygen = st.number_input(
-                tr("oxygen"), min_value=0.0,
-                max_value=30.0, value=6.0, step=0.1
-            )
-            turbidity = st.number_input(
-                tr("turbidity"), min_value=0.0,
-                max_value=500.0, value=15.0, step=0.5
-            )
-        submitted = st.form_submit_button(
-            "💾 " + tr("save"),
-            use_container_width=True
-        )
-        if submitted:
-            if pond.strip():
-                save_reading(
-                    pond.strip(), temperature, ph,
-                    oxygen, turbidity, "Manual"
-                )
-                st.success(tr("saved"))
-                st.rerun()
-            else:
-                st.error(tr("pond_name"))
-# ==================================================
-# AI ANALYSIS
-# ==================================================
-elif page == "ai":
-    st.subheader("🤖 " + tr("analysis"))
-    df = get_readings()
-    if not df.empty:
-        latest = df.iloc[0]
-        messages = analyze_reading(latest)
-        st.markdown("### " + tr("latest"))
-        x1, x2, x3, x4 = st.columns(4)
-        x1.metric(tr("temperature"), f'{latest["temperature"]:.1f} °C')
-        x2.metric(tr("ph"), f'{latest["ph"]:.2f}')
-        x3.metric(tr("oxygen"), f'{latest["oxygen"]:.2f} mg/L')
-        x4.metric(tr("turbidity"), f'{latest["turbidity"]:.1f} NTU')
-        st.divider()
-        if messages:
-            st.warning(tr("attention"))
-            for message in messages:
-                st.error("⚠️ " + message)
-        else:
-            st.success(tr("no_alerts"))
-        st.info(tr("not_diagnosis"))
-        st.caption(tr("clear_note"))
-    else:
-        st.info(tr("no_data"))
-# ==================================================
-# SMART FEEDING
-# ==================================================
-elif page == "feeding":
-    st.subheader("🐟 " + tr("feeding"))
-    st.info(tr("expert"))
-    
-fish_count = st.number_input(
-    tr("fish_count"),
-    min_value=1,
-    max_value=10000000,
-    value=1000,
-    step=100
-)
-average_weight = st.number_input(
-    tr("weight"),
-    min_value=1.0,
-    max_value=5000.0,
-    value=100.0,
-    step=5.0
-)
-feeding_rate = st.number_input(
-    tr("rate"),
-    min_value=0.1,
-    max_value=10.0,
-    value=2.0,
-    step=0.1
-)
-if st.button("🧮 " + tr("calculate"), use_container_width=True):
-    biomass = fish_count * average_weight / 1000
-    feed_amount = biomass * feeding_rate / 100
-    st.divider()
-    x1, x2 = st.columns(2)
-    x1.metric(
-        "⚖️ " + tr("biomass"),
-        f"{biomass:,.2f} kg"
-    )
-    x2.metric(
-        "🌾 " + tr("feed"),
-        f"{feed_amount:,.2f} kg"
-    )
-    st.success(tr("expert"))
-# ==================================================
-# ALERTS
-# ==================================================
-elif page == "alerts":
-    st.subheader("🚨 " + tr("alerts"))
-    df = get_readings()
-    if not df.empty:
-        alert_count = 0
-        for _, row in df.iterrows():
-            messages = analyze_reading(row)
-            if messages:
-                alert_count += 1
-                st.warning(
-                    f'⚠️ {row["pond"]} | {row["created_at"]}'
-                )
-                for message in messages:
-                    st.write("• " + message)
-        if alert_count == 0:
-            st.success(tr("no_alerts"))
-        st.caption(tr("not_diagnosis"))
-    else:
-        st.info(tr("no_data"))
-# ==================================================
-# REPORTS
-# ==================================================
-elif page == "reports":
-    st.subheader("📑 " + tr("reports"))
-    df = get_readings()
-    if not df.empty:
-        st.metric(tr("records"), len(df))
-        st.dataframe(
-            df,
-            use_container_width=True,
-            hide_index=True
-        )
-        csv_data = df.to_csv(index=False).encode("utf-8-sig")
-        st.download_button(
-            label="📥 " + tr("download"),
-            data=csv_data,
-            file_name="AquaSmart_Report.csv",
-            mime="text/csv",
-            use_container_width=True
-        )
-        st.divider()
-        chart = px.bar(
-            df.groupby("pond", as_index=False)["temperature"].mean(),
-            x="pond",
-            y="temperature",
-            title=tr("temperature")
-        )
-        chart.update_layout(
-            plot_bgcolor=C["chart"],
-            paper_bgcolor=C["chart"],
-            font_color=C["text"]
-        )
-        st.plotly_chart(chart, use_container_width=True)
-    else:
-        st.info(tr("no_data"))
-# ==================================================
-# ABOUT PROJECT
-# ==================================================
-elif page == "about":
-    st.subheader("🐟 AquaSmart AI")
-    st.markdown(
-        f'<div class="info-box">{tr("about_text")}</div>',
-        unsafe_allow_html=True
-    )
-    st.subheader("⚙️ " + tr("technologies"))
-    technologies = [
-        ("📡 IoT Sensors", "Water data collection"),
-        ("🔌 ESP32", "Microcontroller"),
-        ("📶 Wi-Fi", "Wireless communication"),
-        ("📨 MQTT / HiveMQ", "Message transfer"),
-        ("🐍 Python", "Data processing"),
-        ("🤖 AI", "Unusual pattern detection"),
-        ("📊 Streamlit", "Interactive dashboard"),
-        ("📩 Telegram", "Future alert integration")
-    ]
-    for name, description in technologies:
-        st.markdown(
-            f'<div class="info-box"><b>{name}</b><br>{description}</div>',
-            unsafe_allow_html=True
-        )
-    st.subheader("🌍 " + tr("goals"))
-    g1, g2, g3 = st.columns(3)
-    g1.info("SDG 2\n\nZero Hunger")
-    g2.info("SDG 9\n\nIndustry, Innovation and Infrastructure")
-    g3.info("SDG 12\n\nResponsible Consumption and Production")
-    st.divider()
-    st.subheader("🔧 " + tr("prototype"))
-    st.write(tr("prototype_text"))
-    st.warning(tr("status_note"))
-# ==================================================
-# FOOTER
-# ==================================================
-st.divider()
-st.caption(
-    "🐟 AquaSmart AI | Smart Monitoring • Healthier Fish • Sustainable Future"
-  )
-  
-
+    page_key = st.radio(
+        tr(

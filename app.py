@@ -211,6 +211,10 @@ def t(key):
     return TEXT.get(key, (key, key))[lang]
 
 
+def tx(ar, en):
+    return ar if st.session_state.language == "العربية" else en
+
+
 # ============================================================
 # 5. THEME COLORS
 # ============================================================
@@ -242,143 +246,131 @@ else:
 # 6. PROFESSIONAL CSS
 # ============================================================
 
+# ============================================================
+# 6. PROFESSIONAL CSS
+# ============================================================
+
+DIRECTION = "rtl" if st.session_state.language == "العربية" else "ltr"
+TEXT_ALIGN = "right" if st.session_state.language == "العربية" else "left"
+
 st.markdown(f"""
 <style>
 
-@import url(
-'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap'
-);
-
-html, body, [class*="css"] {{
-    font-family: 'Cairo', sans-serif;
-}}
-
 .stApp {{
-    background: {COLORS["bg"]};
+    background-color: {COLORS["bg"]};
+    color: {COLORS["text"]};
+    direction: {DIRECTION};
+}}
+
+section[data-testid="stSidebar"] {{
+    background-color: {COLORS["card"]};
+    direction: {DIRECTION};
+}}
+
+section[data-testid="stSidebar"] * {{
     color: {COLORS["text"]};
 }}
 
-[data-testid="stSidebar"] {{
-    background: {COLORS["card"]};
-    border-right: 1px solid {COLORS["border"]};
-}}
-
-[data-testid="stSidebar"] * {{
+.stMarkdown, .stText, label, p {{
     color: {COLORS["text"]};
-}}
-
-h1, h2, h3, h4, p, label {{
-    color: {COLORS["text"]};
+    text-align: {TEXT_ALIGN};
 }}
 
 .aqua-banner {{
-    background: linear-gradient(
-        120deg, #075985, #087EAD, #35B8D5
-    );
-    padding: 28px;
+    background: linear-gradient(130deg, #075985, #087EAD, #35B8D5);
     border-radius: 22px;
+    padding: 28px;
     text-align: center;
-    margin-bottom: 25px;
-    color: white;
-}}
-
-.aqua-banner h1 {{
     color: white !important;
-    font-size: 35px;
-    font-weight: 800;
+    margin-bottom: 25px;
 }}
 
+.aqua-banner h1,
 .aqua-banner p {{
-    color: #FFFFFF !important;
+    color: white !important;
+}}
+
+.section-heading {{
+    color: {COLORS["primary"]};
+    font-size: 26px;
+    font-weight: 800;
+    margin: 15px 0;
 }}
 
 .aqua-card {{
     background: {COLORS["card"]};
     border: 1px solid {COLORS["border"]};
-    padding: 20px;
-    border-radius: 17px;
-    margin-bottom: 14px;
-    box-shadow: 0 4px 14px rgba(20,100,150,0.07);
-}}
-
-.metric-value {{
-    color: {COLORS["primary"]};
-    font-size: 30px;
-    font-weight: 800;
-}}
-
-.metric-label {{
-    color: {COLORS["muted"]};
-    font-size: 14px;
-}}
-
-.section-heading {{
-    color: {COLORS["primary"]};
-    font-size: 25px;
-    font-weight: 800;
-    margin-bottom: 15px;
+    border-radius: 18px;
+    padding: 22px;
+    color: {COLORS["text"]};
 }}
 
 .alert-critical {{
-    background: #FCE8E8;
-    border-left: 6px solid #C62828;
-    border-radius: 12px;
-    padding: 15px;
-    color: #8F1D18 !important;
-    margin-bottom: 12px;
+    background: #C62828 !important;
+    border: 2px solid #FF7777 !important;
+    border-inline-start: 7px solid #8E0000 !important;
+    border-radius: 14px;
+    padding: 18px;
+    margin: 12px 0;
+    color: #FFFFFF !important;
+    font-weight: 700;
 }}
 
 .alert-warning {{
-    background: #FFF3D6;
-    border-left: 6px solid #E69A00;
-    border-radius: 12px;
-    padding: 15px;
-    color: #754900 !important;
-    margin-bottom: 12px;
+    background: #D97706 !important;
+    border: 2px solid #FFC45C !important;
+    border-inline-start: 7px solid #A95700 !important;
+    border-radius: 14px;
+    padding: 18px;
+    margin: 12px 0;
+    color: #FFFFFF !important;
+    font-weight: 700;
 }}
 
 .alert-normal {{
-    background: #E1F4E9;
-    border-left: 6px solid #249653;
-    border-radius: 12px;
-    padding: 15px;
-    color: #155C34 !important;
-    margin-bottom: 12px;
-}}
-
-.stButton > button {{
-    border-radius: 11px;
-    min-height: 42px;
+    background: #087C91 !important;
+    border: 2px solid #4DD6E8 !important;
+    border-inline-start: 7px solid #07566D !important;
+    border-radius: 14px;
+    padding: 18px;
+    margin: 12px 0;
+    color: #FFFFFF !important;
     font-weight: 700;
-    border: 1px solid {COLORS["border"]};
 }}
 
-div[data-testid="stMetric"] {{
-    background: {COLORS["card"]};
-    border: 1px solid {COLORS["border"]};
-    padding: 16px;
-    border-radius: 15px;
+.alert-critical *,
+.alert-warning *,
+.alert-normal * {{
+    color: #FFFFFF !important;
 }}
 
-div[data-testid="stMetric"] label,
-div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
+[data-testid="stSidebar"] .stButton button {{
+    width: 100%;
+    background: {COLORS["soft"]} !important;
+    color: {COLORS["text"]} !important;
+    border: 1px solid {COLORS["border"]} !important;
+    border-radius: 10px;
+    text-align: {TEXT_ALIGN} !important;
+}}
+
+[data-testid="stSidebar"] .stButton button p {{
     color: {COLORS["text"]} !important;
 }}
 
-.stTextInput input,
-.stNumberInput input,
-.stSelectbox div {{
+.stButton button,
+.stDownloadButton button {{
     border-radius: 10px;
+    font-weight: 600;
 }}
 
 .footer {{
+    background: {COLORS["card"]};
+    border: 1px solid {COLORS["border"]};
+    border-radius: 15px;
+    padding: 20px;
     text-align: center;
-    padding: 25px;
-    color: {COLORS["muted"]};
-}}
-
-#MainMenu, footer {{
-    visibility: hidden;
+    color: {COLORS["text"]};
+    margin-top: 30px;
 }}
 
 </style>
@@ -386,8 +378,7 @@ div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
 
 # ============================================================
 # 7. SIDEBAR NAVIGATION
-# ============================================================
-
+# ======================================
 NAVIGATION = [
     ("dashboard", "📊"),
     ("ponds", "🐟"),
@@ -404,18 +395,19 @@ NAVIGATION = [
 
 with st.sidebar:
 
-    st.markdown("""
+    st.markdown(f"""
     <div style="text-align:center;padding:15px">
         <div style="font-size:48px">🐟</div>
         <h2 style="color:#168BC1">AquaSmart AI</h2>
-        <p>Smart Fish Farm Management</p>
+        <p>{tx("نظام إدارة المزارع السمكية الذكي",
+                "Smart Fish Farm Management")}</p>
     </div>
     """, unsafe_allow_html=True)
 
     st.divider()
 
     new_language = st.selectbox(
-        "🌐 Language",
+        "🌐 " + tx("اللغة", "Language"),
         ["العربية", "English"],
         index=0 if st.session_state.language == "العربية" else 1
     )
@@ -425,9 +417,13 @@ with st.sidebar:
         st.rerun()
 
     new_theme = st.selectbox(
-        "🎨 Theme",
+        "🎨 " + tx("المظهر", "Theme"),
         ["Light", "Dark"],
-        index=0 if st.session_state.theme == "Light" else 1
+        index=0 if st.session_state.theme == "Light" else 1,
+        format_func=lambda x: (
+            tx("فاتح", "Light") if x == "Light"
+            else tx("داكن", "Dark")
+        )
     )
 
     if new_theme != st.session_state.theme:
@@ -436,9 +432,10 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("### Navigation")
+    st.markdown("### " + tx("القائمة الرئيسية", "Navigation"))
 
     for page, emoji in NAVIGATION:
+
         if st.button(
             f"{emoji}  {t(page)}",
             key=f"nav_{page}",
@@ -448,6 +445,7 @@ with st.sidebar:
             st.rerun()
 
     st.divider()
+
     st.caption("Prototype Version 3.0 | 2026")
 
 # ============================================================
@@ -547,10 +545,16 @@ def show_pond_management():
 
     section_title(
         "🐟 " + t("ponds"),
-        "Manage fish ponds and farm information."
+        tx(
+            "إدارة الأحواض ومعلومات المزرعة السمكية.",
+            "Manage fish ponds and farm information."
+        )
     )
 
-    with st.expander("➕ Add New Pond", expanded=True):
+    with st.expander(
+        "➕ " + tx("إضافة حوض جديد", "Add New Pond"),
+        expanded=True
+    ):
 
         with st.form("add_pond_form"):
 
@@ -558,23 +562,37 @@ def show_pond_management():
 
             fish_type = st.selectbox(
                 t("fish_type"),
-                ["Tilapia", "Mullet", "Tobar", "Other"]
+                ["Tilapia", "Mullet", "Tobar", "Other"],
+                format_func=lambda x: {
+                    "Tilapia": tx("بلطي", "Tilapia"),
+                    "Mullet": tx("بوري", "Mullet"),
+                    "Tobar": tx("طوبار", "Tobar"),
+                    "Other": tx("أخرى", "Other")
+                }[x]
             )
 
             col1, col2 = st.columns(2)
 
             with col1:
+
                 fish_count = st.number_input(
-                    t("fish_count"), min_value=0, step=100
+                    t("fish_count"),
+                    min_value=0,
+                    step=100
                 )
 
                 area = st.number_input(
-                    t("area"), min_value=0.0, step=0.5
+                    t("area"),
+                    min_value=0.0,
+                    step=0.5
                 )
 
             with col2:
+
                 weight = st.number_input(
-                    t("weight"), min_value=0.0, step=10.0
+                    t("weight"),
+                    min_value=0.0,
+                    step=10.0
                 )
 
             submitted = st.form_submit_button(
@@ -585,7 +603,11 @@ def show_pond_management():
             if submitted:
 
                 if not name.strip():
-                    st.error("Please enter a pond name.")
+
+                    st.error(
+                        tx("من فضلك أدخلي اسم الحوض.",
+                           "Please enter a pond name.")
+                    )
 
                 else:
 
@@ -604,41 +626,77 @@ def show_pond_management():
                         datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                     ))
 
-                    st.success("Pond added successfully!")
+                    st.success(
+                        tx("تمت إضافة الحوض بنجاح!",
+                           "Pond added successfully!")
+                    )
+
                     st.rerun()
 
     ponds = load_ponds()
 
     if ponds.empty:
+
         st.info(t("no_data"))
         return
 
-    st.subheader("📋 Registered Ponds")
+    st.subheader(
+        "📋 " + tx("الأحواض المسجلة", "Registered Ponds")
+    )
+
+    display_ponds = ponds.rename(columns={
+        "id": tx("رقم الحوض", "Pond ID"),
+        "name": tx("اسم الحوض", "Pond Name"),
+        "fish_type": tx("نوع الأسماك", "Fish Type"),
+        "fish_count": tx("عدد الأسماك", "Fish Count"),
+        "average_weight": tx("متوسط الوزن", "Average Weight"),
+        "area": tx("المساحة", "Area"),
+        "status": tx("الحالة", "Status"),
+        "created_at": tx("تاريخ الإنشاء", "Created At")
+    })
 
     st.dataframe(
-        ponds,
+        display_ponds,
         use_container_width=True,
         hide_index=True
     )
 
     selected = st.selectbox(
-        "Select pond to delete",
+        tx("اختاري الحوض المراد حذفه",
+           "Select pond to delete"),
         options=ponds["id"].tolist(),
         format_func=lambda x: (
             ponds.loc[ponds["id"] == x, "name"].iloc[0]
         )
     )
 
-    if st.button("🗑️ Delete Selected Pond"):
+    if st.button(
+        "🗑️ " + tx("حذف الحوض المحدد", "Delete Selected Pond")
+    ):
 
         execute_query("DELETE FROM ponds WHERE id = ?", (selected,))
-        execute_query("DELETE FROM water_readings WHERE pond_id = ?", (selected,))
-        execute_query("DELETE FROM alerts WHERE pond_id = ?", (selected,))
-        execute_query("DELETE FROM feeding_records WHERE pond_id = ?", (selected,))
+        execute_query(
+            "DELETE FROM water_readings WHERE pond_id = ?",
+            (selected,)
+        )
+        execute_query(
+            "DELETE FROM alerts WHERE pond_id = ?",
+            (selected,)
+        )
+        execute_query(
+            "DELETE FROM feeding_records WHERE pond_id = ?",
+            (selected,)
+        )
 
-        st.success("Pond and its related records deleted.")
+        st.success(
+            tx("تم حذف الحوض وسجلاته المرتبطة.",
+               "Pond and related records deleted.")
+        )
+
         st.rerun()
 
+    
+             
 
 # ============================================================
 # END OF PART 1
